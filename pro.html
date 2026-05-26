@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>    
+    <meta charset="UTF-8">    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">    
+    <title>Welcome Back</title>
+    
+    <style>        
+        /* ==========================================
+           1. GLOBAL STYLES & CANVAS
+           ========================================== */
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, rgba(245, 247, 250, 0.8) 0%, rgba(195, 207, 226, 0.8) 100%), 
+                        url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1920&q=80');
+            background-size: cover;
+            background-position: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            perspective: 1000px; /* Enables 3D space for the card tilt */
+        }
+
+        /* Confetti canvas overlay layer */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; /* Allows clicking through the canvas */
+            z-index: 999;
+        }
+
+        /* ==========================================
+           2. HAMBURGER MENU & SIDE NAV (INTERNAL CSS)
+           ========================================== */
+        .hamburger-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            width: 30px;
+            height: 24px;
+            z-index: 1001;
+            padding: 0;
+        }
+
+        .hamburger-btn span {
+            width: 100%;
+            height: 3px;
+            background-color: #333;
+            border-radius: 2px;
+            transition: all 0.3s ease;
+        }
+
+        /* Animated hamburger morphing into an 'X' */
+        .hamburger-btn.open span:nth-child(1) {
+            transform: translateY(8px) rotate(45deg);
+        }
+        .hamburger-btn.open span:nth-child(2) {
+            opacity: 0;
+        }
+        .hamburger-btn.open span:nth-child(3) {
+            transform: translateY(-8px) rotate(-45deg);
+        }
+
+        .side-nav {
+            position: fixed;
+            top: 0;
+            right: -250px; /* Kept off-screen until toggled open */
+            width: 250px;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.95);
+            box-shadow: -5px 0 15px rgba(0, 0, 0, 0.1);
+            transition: right 0.3s ease;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            padding: 80px 20px 20px 20px;
+            box-sizing: border-box;
+        }
+
+        .side-nav.open {
+            right: 0; /* Slides smoothly into viewport via JS */
+        }
+
+        .side-nav a {
+            text-decoration: none;
+            color: #333;
+            font-size: 18px;
+            font-weight: 500;
+            padding: 12px 16px;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+            margin-bottom: 8px;
+        }
+
+        .side-nav a:hover {
+            background-color: rgba(74, 144, 226, 0.1);
+            color: #4a90e2;
+        }
+
+        /* Log out specific layout positioning and colors */
+        .side-nav .logout-btn {
+            margin-top: auto; /* Aligns the button cleanly at the bottom */
+            background-color: #e74c3c;
+            color: white;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .side-nav .logout-btn:hover {
+            background-color: #c0392b;
+            color: white;
+        }
+
+        /* ==========================================
+           3. THE CARD CONTAINER
+           ========================================== */
+        .login-card {                
+            width: 320px;                
+            padding: 40px 30px;
+            box-sizing: border-box;
+            background-color: #ffffff;                
+            border-radius: 16px; 
+            box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.08); 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            
+            /* 3D Properties */
+            transform-style: preserve-3d;
+            transition: transform 0.1s ease, opacity 0.8s ease, box-shadow 0.3s ease;
+            
+            /* Initial state for our custom load animation */
+            opacity: 0;
+            transform: translateY(30px);
+        }    
+
+        .login-card.loaded {
+            opacity: 1;
+            transform: translateY(0px);
+        }
+
+        /* ==========================================
+           4. GREETING ZONE & GRAPHICS
+           ========================================== */
+        .greeting {
+            margin-bottom: 24px;
+            text-align: center;
+            transform: translateZ(25px);
+        }
+
+        .avatar {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-bottom: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            border: 2px solid #4a90e2;
+        }
+        
+        .greeting h2 {
+            margin: 0 0 8px 0;
+            color: #333333;
+            font-size: 24px;
+        }
+
+        /* ==========================================
+           5. FORM INPUTS & INTERACTION
+           ========================================== */
+        .form-group {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            transform: translateZ(15px);
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 16px;
+            box-sizing: border-box;
+            font-size: 14px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+            outline: none;
+            transition: all 0.3s ease, opacity 0.6s ease, transform 0.6s ease; 
+            
+            opacity: 0;
+            transform: translateY(15px);
+        }
+
+        input.animate-in {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        input:focus {
+            background-color: #ffffff;
+            border-color: #4a90e2;
+            box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.15);
+        }
+
+        /* ==========================================
+           6. ACTION BUTTON
+           ========================================== */
+        #button {                
+            width: 100%;
+            padding: 12px;
+            margin-top: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            color: white;
+            background-color: #4a90e2;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease, opacity 0.6s ease, transform 0.6s ease;
+            
+            opacity: 0;
+            transform: translateY(15px);
+        }
+
+        #button.animate-in {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        #button:hover {
+            background-color: #357abd;
+            transform: translateY(-2px) translateZ(5px); 
+            box-shadow: 0 6px 15px rgba(24, 29, 34, 0.35);
+        }
+        
+        #button:active {
+            transform: translateY(1px); 
+        }
+
+        .form-group a {
+            text-decoration: none;
+            width: 100%;
+        }
+
+        /* ==========================================
+           7. FIXED TIME FOOTER
+           ========================================== */
+        footer {
+            position: absolute;
+            bottom: 20px;
+            text-align: center;
+            width: 100%;
+            opacity: 0;
+            transition: opacity 1s ease 0.5s;
+        }
+
+        footer.loaded {
+            opacity: 1;
+        }
+
+        footer p {
+            margin: 4px 0;
+            font-size: 13px;
+            color: #666666;
+            font-weight: 500;
+        }
+
+        #dynamic-time {
+            color: #4a90e2;
+            font-family: monospace;
+            font-size: 14px;
+        }
+    </style>    
+</head>
+<body>    
+
+    <button class="hamburger-btn" id="menu-toggle" aria-label="Toggle navigation menu">
+        <span></span>
+        <span></span>
+        <span></span>
+    </button>
+
+    <nav class="side-nav" id="side-menu">
+        <a href="#profile">My Profile</a>
+        <a href="#settings">Settings</a>
+        <a href="#help">Help & Support</a>
+        <a href="logout.html" class="logout-btn" id="logout-link">Log Out</a>
+    </nav>
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <div class="login-card" id="card">
+        <div class="greeting">
+            <img src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&h=150&q=80" alt="User Portrait" class="avatar">
+            <h2 id="dynamic-greeting">Welcome back</h2>
+        </div>
+
+        <div class="form-group">
+            <input type="text" placeholder="Your username" id="username">
+            <input type="password" name="password" id="password" placeholder="Your password">
+            
+            <a href="project4.html" id="submit-link"> 
+                <button type="submit" id="button">Sign In</button>
+            </a>    
+        </div>
+    </div>    
+
+    <footer id="footer">
+        <p id="dynamic-greeting-footer">Loading greeting...</p>
+        <p id="dynamic-time">Loading local time...</p>
+    </footer>
+
+    <script>
+        /* -------------------------------------------
+           A. HAMBURGER MENU JAVASCRIPT LOGIC
+           ------------------------------------------- */
+        const menuToggle = document.getElementById('menu-toggle');
+        const sideMenu = document.getElementById('side-menu');
+
+        // Toggle classes to trigger open states on click
+        menuToggle.addEventListener('click', () => {
+            menuToggle.classList.toggle('open');
+            sideMenu.classList.toggle('open');
+        });
+
+        // Close side drawer when clicking outside the menu boundary
+        document.addEventListener('click', (e) => {
+            if (!sideMenu.contains(e.target) && !menuToggle.contains(e.target)) {
+                menuToggle.classList.remove('open');
+                sideMenu.classList.remove('open');
+            }
+        });
+
+
+        /* -------------------------------------------
+           B. TIME & REFRESH LOGIC
+           ------------------------------------------- */
+        function updateRwandaTime() {
+            const options = {
+                timeZone: 'Africa/Kigali',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true
+            };
+
+            const kigaliTimeString = new Date().toLocaleDateString('en-US', {
+                timeZone: 'Africa/Kigali',
+                hour: 'numeric',
+                hour12: false
+            });
+            
+            const parts = kigaliTimeString.split(',');
+            const rwandaHour = parts[1] ? parseInt(parts[1].trim()) : new Date().getHours();
+            const timeString = new Date().toLocaleTimeString('en-US', options);
+            
+            let greetingText = "Welcome back";
+            if (rwandaHour < 12) {
+                greetingText = "Mwaramutse / Good morning";
+            } else if (rwandaHour < 17) {
+                greetingText = "Mwiriwe / Good afternoon";
+            } else {
+                greetingText = "Mwiriwe / Good evening";
+            }
+
+            document.getElementById('dynamic-greeting-footer').innerText = greetingText;
+            document.getElementById('dynamic-time').innerText = `Kigali Local Time: ${timeString}`;
+        }
+
+        updateRwandaTime();
+        setInterval(updateRwandaTime, 1000);
+
+
+        /* -------------------------------------------
+           C. CUSTOM IN-HOUSE ANIMATIONS (Page Load)
+           ------------------------------------------- */
+        window.addEventListener('DOMContentLoaded', () => {
+            const card = document.getElementById('card');
+            const footer = document.getElementById('footer');
+            const inputs = document.querySelectorAll('input, #button');
+
+            setTimeout(() => {
+                card.classList.add('loaded');
+            }, 100);
+
+            inputs.forEach((element, index) => {
+                setTimeout(() => {
+                    element.classList.add('animate-in');
+                }, 300 + (index * 150));
+            });
+
+            setTimeout(() => {
+                footer.classList.add('loaded');
+            }, 800);
+        });
+
+
+        /* -------------------------------------------
+           D. MANUALLY CALCULATED 3D PARALLAX TILT
+           ------------------------------------------- */
+        const cardElement = document.getElementById('card');
+
+        cardElement.addEventListener('mousemove', (e) => {
+            const cardRect = cardElement.getBoundingClientRect();
+            const cardCenterX = cardRect.left + cardRect.width / 2;
+            const cardCenterY = cardRect.top + cardRect.height / 2;
+            const mouseX = e.clientX - cardCenterX;
+            const mouseY = e.clientY - cardCenterY;
+            
+            const maxTilt = 15; 
+            const tiltX = ((mouseY / (cardRect.height / 2)) * maxTilt * -1).toFixed(2);
+            const tiltY = ((mouseX / (cardRect.width / 2)) * maxTilt).toFixed(2);
+
+            cardElement.style.transform = `rotateX(${tiltX}deg) rotateY(${tiltY}deg) scale3d(1.02, 1.02, 1.02)`;
+            cardElement.style.boxShadow = `${-tiltY * 1.5}px ${tiltX * 1.5}px 40px rgba(0,0,0,0.15)`;
+        });
+
+        cardElement.addEventListener('mouseleave', () => {
+            cardElement.style.transform = 'rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+            cardElement.style.boxShadow = '0px 10px 30px rgba(0, 0, 0, 0.08)';
+            cardElement.style.transition = 'transform 0.5s ease, box-shadow 0.5s ease';
+        });
+
+        cardElement.addEventListener('mouseenter', () => {
+            cardElement.style.transition = 'transform 0.1s ease';
+        });
+
+
+        /* -------------------------------------------
+           E. CANVAS ENGINE CONFETTI BLAST & REDIRECT
+           ------------------------------------------- */
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function createConfetti() {
+            const colors = ['#4a90e2', '#357abd', '#a3c2f0', '#f5f7fa'];
+            for (let i = 0; i < 100; i++) {
+                particles.push({
+                    x: canvas.width / 2,
+                    y: canvas.height * 0.6,
+                    radius: Math.random() * 4 + 3,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    speedX: Math.random() * 10 - 5,
+                    speedY: Math.random() * -15 - 5,
+                    gravity: 0.4,
+                    opacity: 1
+                });
+            }
+        }
+
+        function animateConfetti() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach((p, index) => {
+                p.speedY += p.gravity;
+                p.x += p.speedX;
+                p.y += p.speedY;
+                p.opacity -= 0.015;
+
+                ctx.beginPath();
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.opacity;
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (p.opacity <= 0) {
+                    particles.splice(index, 1);
+                }
+            });
+            if (particles.length > 0) {
+                requestAnimationFrame(animateConfetti);
+            }
+        }
+
+        document.getElementById('submit-link').addEventListener('click', function(e) {
+            e.preventDefault();
+            const destination = this.getAttribute('href');
+            createConfetti();
+            animateConfetti();
+            setTimeout(() => {
+                window.location.href = destination;
+            }, 600);
+        });
+    </script>
+</body>
+</html>
